@@ -28,13 +28,14 @@ The GIF loops indefinitely and is optimized for a README. The MP4 is included fo
 
 ## Blob mascot
 
-![Looping DragAnything mascot](images/mascot.gif)
+![Smooth gradient DragAnything mascot](images/mascot.png)
 
-The README header uses a transparent GIF so it animates on GitHub without embedded scripts or CSS. It has subtle eye glances, a curious expression, and single/double blinks over an eight-second loop. The body and cursor geometry are taken from the existing mascot in `src/popup.html`; no new logo is substituted.
+The README header uses an **animated PNG (APNG)** so the gradient, antialiased edges, and full transparency stay smooth on light and dark GitHub themes. It animates without embedded scripts or CSS, with subtle eye glances, a curious expression, and single/double blinks over an eight-second loop. The body and cursor geometry are taken from the existing mascot in `src/popup.html`; the README treatment adds a violet-to-indigo gradient.
 
-- [Animated GIF](images/mascot.gif) — 240 × 240, displayed at 120 × 120 in the README.
-- [Static PNG](images/mascot.png) — transparent still for other uses.
-- [SVG](images/mascot.svg) — scalable, static source geometry.
+- [Animated PNG](images/mascot.png) — 480 × 480, displayed at 120 × 120 in the README. Full alpha transparency avoids GIF's hard edge cutoff.
+- [Static PNG](images/mascot-still.png) — transparent still for other uses.
+- [GIF fallback](images/mascot.gif) — alternative for software without APNG support; GIF transparency has a harder edge.
+- [SVG](images/mascot.svg) — scalable, static gradient source geometry.
 
 ## Recreate the assets
 
@@ -58,7 +59,7 @@ python docs/scripts/build_media.py
 python docs/scripts/check_docs.py
 ```
 
-The first script reads the existing mascot paths from the popup and renders the GIF, PNG, and SVG. The second arranges `popup-*.png` captures into `ui-overview.png` and `palettes.png`; it does not redraw or alter the controls. Capture fresh popup images after UI changes before rebuilding the boards. Use the same crop and a settled palette transition for each screenshot.
+The first script reads the existing mascot paths from the popup and renders the APNG, static PNG, GIF fallback, and SVG. The second arranges `popup-*.png` captures into `ui-overview.png` and `palettes.png`; it does not redraw or alter the controls. Capture fresh popup images after UI changes before rebuilding the boards. Use the same crop and a settled palette transition for each screenshot.
 
 ### Interaction capture
 

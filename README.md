@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/mascot.gif" width="120" height="120" alt="DragAnything's purple blob mascot blinking and looking around in a gentle loop">
+  <img src="docs/images/mascot.png" width="120" height="120" alt="DragAnything's smooth purple gradient blob mascot blinking and looking around in a gentle loop">
 </p>
 <h1 align="center">DragAnything</h1>
 <p align="center"><strong>See it. Drag it. Keep it.</strong></p>

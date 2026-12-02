@@ -28,7 +28,7 @@ for file in sorted((ROOT/'docs').rglob('*')):
         continue
     with Image.open(file) as img:
         img.verify()
-    if file.suffix.lower() == '.gif':
+    if file.suffix.lower() == '.gif' or file.name == 'mascot.png':
         with Image.open(file) as img:
             count, duration = img.n_frames, 0
             if count < 2 or img.info.get('loop') != 0:

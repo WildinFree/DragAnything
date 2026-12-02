@@ -1,4 +1,4 @@
-"""Render the existing popup mascot as a transparent, seamless README GIF.
+"""Render the existing mascot as a smooth gradient APNG and fallback GIF.
 
 Requires Python 3.10+ and Pillow. Geometry is read from src/popup.html;
 the extension's mascot and product files are never changed.
@@ -6,7 +6,7 @@ the extension's mascot and product files are never changed.
 from pathlib import Path
 import math
 import re
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'docs' / 'images'
@@ -43,13 +43,23 @@ def flatten(path):
 
 
 BODY, CURSOR = flatten(body_path), flatten(cursor_path)
-SIZE, SS = 240, 3
-SCALE = 2.2 * SS
-OFFSET = 10 * SS
+SIZE, SS = 480, 3
+SCALE = SIZE / 240 * 2.2 * SS
+OFFSET = SIZE / 24 * SS
 
 
 def point(p):
     return (p[0]*SCALE + OFFSET, p[1]*SCALE + OFFSET)
+
+
+# Preserve full alpha coverage through the final downsample. GIF has only
+# binary transparency, so the README uses APNG for smooth edges on any theme.
+body_mask = Image.new('L', (SIZE*SS, SIZE*SS))
+ImageDraw.Draw(body_mask).polygon([point(p) for p in BODY], fill=255)
+vertical = Image.linear_gradient('L').resize(body_mask.size)
+diagonal = Image.blend(vertical.rotate(90), vertical, .55)
+body_gradient = ImageOps.colorize(diagonal, black='#B49BFF', mid='#8559EE', white='#5258D6').convert('RGBA')
+body_gradient.putalpha(body_mask)
 
 
 def smooth(t):
@@ -61,9 +71,8 @@ def tween(t, start, end):
 
 
 def frame(t):
-    image = Image.new('RGBA', (SIZE*SS, SIZE*SS), (0, 0, 0, 0))
+    image = body_gradient.copy()
     draw = ImageDraw.Draw(image)
-    draw.polygon([point(p) for p in BODY], fill='#7554E6')
     glance = tween(t, 2.3, 2.7) - tween(t, 3.7, 4.1)
     curious = tween(t, 5.8, 6.2) - tween(t, 6.8, 7.3)
     blink = 1.0
@@ -102,10 +111,12 @@ for rgba in rgba_frames:
     indexed.info['transparency'] = 255
     frames.append(indexed)
 frames[0].save(OUT/'mascot.gif', save_all=True, append_images=frames[1:], duration=50, loop=0, transparency=255, disposal=2, optimize=False)
-rgba_frames[0].save(OUT/'mascot.png', optimize=True)
+rgba_frames[0].save(OUT/'mascot.png', save_all=True, append_images=rgba_frames[1:], duration=50, loop=0, disposal=0, blend=0, optimize=True)
+rgba_frames[0].save(OUT/'mascot-still.png', optimize=True)
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 110" role="img" aria-labelledby="title">
   <title id="title">DragAnything blob mascot</title>
-  <path fill="#7554E6" d="{body_path}"/>
+  <defs><linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#B49BFF"/><stop offset=".5" stop-color="#8559EE"/><stop offset="1" stop-color="#5258D6"/></linearGradient></defs>
+  <path fill="url(#body)" d="{body_path}"/>
   <g fill="white">
     <rect x="31.1" y="30.9" width="8.2" height="18.6" rx="4.1" transform="rotate(11 35.2 40.2)"/>
     <rect x="46.1" y="33.5" width="8.2" height="19.4" rx="4.1" transform="rotate(13 50.2 43.2)"/>
@@ -114,4 +125,4 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 110" role="im
 </svg>
 '''
 (OUT/'mascot.svg').write_text(svg, encoding='utf-8')
-print(f'Built {OUT / "mascot.gif"} ({(OUT / "mascot.gif").stat().st_size:,} bytes)')
+print(f'Built smooth APNG: {OUT / "mascot.png"} ({(OUT / "mascot.png").stat().st_size:,} bytes)')
