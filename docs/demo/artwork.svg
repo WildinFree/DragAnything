@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <title>Quiet orbit — original DragAnything demo artwork</title>
+  <rect width="1200" height="900" fill="#e9e3f6"/>
+  <circle cx="885" cy="248" r="112" fill="#f5c7a3"/>
+  <path d="M0 540 Q270 180 600 520 T1200 480 V900 H0Z" fill="#aaa0c8"/>
+  <path d="M0 690 Q320 350 670 650 T1200 560 V900 H0Z" fill="#76638f"/>
+  <path d="M0 800 Q360 580 700 770 T1200 680 V900 H0Z" fill="#473f60"/>
+  <path d="M660 470 Q590 630 710 900 H900 Q680 650 770 530Z" fill="#d6cced"/>
+  <circle cx="207" cy="218" r="5" fill="#76638f"/>
+  <circle cx="259" cy="166" r="3" fill="#76638f"/>
+  <circle cx="323" cy="230" r="4" fill="#76638f"/>
+</svg>

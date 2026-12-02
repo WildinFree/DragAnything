@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DragAnything",
-  "version": "3.5.0",
-  "description": "Drag any video, picture, audio clip, or SVG directly from Chrome onto your computer.",
+  "version": "3.7.0",
+  "description": "Drag any video, picture, audio clip, or SVG directly from Chrome onto your computer \u2014 with automatic WebP & AVIF to PNG conversion.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -12,6 +12,7 @@
   "permissions": [
     "storage",
     "downloads",
+    "downloads.ui",
     "webRequest"
   ],
   "host_permissions": [

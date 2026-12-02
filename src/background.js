@@ -1,4 +1,4 @@
-// DragAnything v3.5.0 - Background Service Worker (MV3)
+// DragAnything v3.7.0 - Background Service Worker (MV3)
 'use strict';
 
 const DEFAULT_SETTINGS = {
@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS = {
   upgradeHD: true,
   showBadge: true,
   extraMedia: true,
+  convertWebp: true,
   maxBufferMB: 60,
   palette: 'fig',           // 'fig' | 'sage' | 'clay' | 'tide'
   disabledHosts: []
@@ -29,6 +30,72 @@ const MAX_HEAD_CACHE = 400;
 const recentIntents = [];
 const MAX_INTENTS = 40;
 const notifiedDownloadIds = new Set();
+
+// Smart Download Panel / Bubble suppression (Chrome & Brave) during DragAnything transfers
+const suppressedDownloadIds = new Set();
+let downloadUiSuppressed = false;
+let downloadUiRestoreTimer = null;
+
+function setDownloadUiEnabled(enabled, cb) {
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (typeof cb === 'function') cb();
+  };
+
+  if (chrome.downloads && typeof chrome.downloads.setUiOptions === 'function') {
+    try {
+      chrome.downloads.setUiOptions({ enabled: Boolean(enabled) }, () => {
+        void chrome.runtime.lastError;
+        finish();
+      });
+      return;
+    } catch (_) {}
+  } else if (chrome.downloads && typeof chrome.downloads.setShelfEnabled === 'function') {
+    try {
+      chrome.downloads.setShelfEnabled(Boolean(enabled));
+    } catch (_) {}
+  }
+  finish();
+}
+
+function scheduleDownloadUiRestore(delayMs = 2500) {
+  clearTimeout(downloadUiRestoreTimer);
+  downloadUiRestoreTimer = setTimeout(() => {
+    downloadUiRestoreTimer = null;
+    if (suppressedDownloadIds.size > 0) return;
+    if (downloadUiSuppressed) {
+      downloadUiSuppressed = false;
+      setDownloadUiEnabled(true);
+    }
+  }, delayMs);
+}
+
+function suppressDownloadUiForTransfer(cb) {
+  clearTimeout(downloadUiRestoreTimer);
+  // Safety auto-restore if user cancels the drag without dropping
+  downloadUiRestoreTimer = setTimeout(() => {
+    downloadUiRestoreTimer = null;
+    if (suppressedDownloadIds.size === 0 && downloadUiSuppressed) {
+      downloadUiSuppressed = false;
+      setDownloadUiEnabled(true);
+    }
+  }, 15000);
+
+  if (downloadUiSuppressed) {
+    if (typeof cb === 'function') cb();
+    return;
+  }
+  downloadUiSuppressed = true;
+  setDownloadUiEnabled(false, cb);
+}
+
+chrome.runtime.onStartup.addListener(() => {
+  suppressedDownloadIds.clear();
+  downloadUiSuppressed = false;
+  setDownloadUiEnabled(true);
+});
 
 function syncBufferCap(mb) {
   const clamped = Math.max(10, Math.min(150, Number(mb) || 60));
@@ -291,13 +358,46 @@ function handlePotentialPolicyBlock(downloadItem, errCode) {
 }
 
 chrome.downloads.onCreated.addListener((item) => {
-  if (item && item.error && BLOCK_ERRORS.has(item.error)) {
+  if (!item) return;
+
+  const matchedIntent = findMatchingIntent(item);
+  if (matchedIntent || downloadUiSuppressed) {
+    if (item.state === 'complete' || item.state === 'interrupted') {
+      if (suppressedDownloadIds.size === 0) scheduleDownloadUiRestore(2500);
+    } else if (typeof item.id === 'number') {
+      suppressedDownloadIds.add(item.id);
+      if (!downloadUiSuppressed) {
+        downloadUiSuppressed = true;
+        setDownloadUiEnabled(false);
+      }
+      clearTimeout(downloadUiRestoreTimer);
+      // Max safety guard in case a very large download stalls
+      downloadUiRestoreTimer = setTimeout(() => {
+        suppressedDownloadIds.clear();
+        downloadUiSuppressed = false;
+        setDownloadUiEnabled(true);
+      }, 120000);
+    }
+  }
+
+  if (item.error && BLOCK_ERRORS.has(item.error)) {
     handlePotentialPolicyBlock(item, item.error);
   }
 });
 
 chrome.downloads.onChanged.addListener((delta) => {
-  if (!delta || !delta.error || !delta.error.current) return;
+  if (!delta) return;
+
+  if (delta.state && (delta.state.current === 'complete' || delta.state.current === 'interrupted')) {
+    if (suppressedDownloadIds.has(delta.id)) {
+      suppressedDownloadIds.delete(delta.id);
+      if (suppressedDownloadIds.size === 0) {
+        scheduleDownloadUiRestore(2500);
+      }
+    }
+  }
+
+  if (!delta.error || !delta.error.current) return;
   const err = delta.error.current;
   if (!BLOCK_ERRORS.has(err)) return;
 
@@ -504,8 +604,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'REGISTER_DRAG_INTENT') {
     const tabId = sender.tab ? sender.tab.id : -1;
     recordIntent(tabId, message);
-    sendResponse({ ok: true });
-    return false;
+    suppressDownloadUiForTransfer(() => {
+      sendResponse({ ok: true });
+    });
+    return true;
   }
 
   if (message.type === 'DOWNLOAD_MEDIA') {
@@ -516,21 +618,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     const tabId = sender.tab ? sender.tab.id : -1;
     recordIntent(tabId, { filename, url, dragUrl: dragUrl || url, mime, ext });
-    chrome.downloads.download(
-      {
-        url,
-        filename: filename || undefined,
-        saveAs: Boolean(saveAs),
-        conflictAction: 'uniquify'
-      },
-      (downloadId) => {
-        if (chrome.runtime.lastError) {
-          sendResponse({ ok: false, error: chrome.runtime.lastError.message });
-        } else {
-          sendResponse({ ok: true, downloadId });
+    suppressDownloadUiForTransfer(() => {
+      chrome.downloads.download(
+        {
+          url,
+          filename: filename || undefined,
+          saveAs: Boolean(saveAs),
+          conflictAction: 'uniquify'
+        },
+        (downloadId) => {
+          if (chrome.runtime.lastError) {
+            if (suppressedDownloadIds.size === 0) scheduleDownloadUiRestore(1000);
+            sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+          } else {
+            if (typeof downloadId === 'number') suppressedDownloadIds.add(downloadId);
+            sendResponse({ ok: true, downloadId });
+          }
         }
-      }
-    );
+      );
+    });
     return true;
   }
 

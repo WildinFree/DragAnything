@@ -1,4 +1,4 @@
-// DragAnything v3.5.0 — Material 3 Expressive Popup Controller
+// DragAnything v3.7.0 — Material 3 Expressive Popup Controller
 'use strict';
 
 const DEFAULT_SETTINGS = {
@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS = {
   upgradeHD: true,
   showBadge: true,
   extraMedia: true,
+  convertWebp: true,
   maxBufferMB: 60,
   palette: 'fig',           // 'fig' | 'sage' | 'clay' | 'tide'
   disabledHosts: []
@@ -36,6 +37,7 @@ const optBufferMB = document.getElementById('optBufferMB');
 const chipHD = document.getElementById('chipHD');
 const chipPill = document.getElementById('chipPill');
 const chipExtra = document.getElementById('chipExtra');
+const chipWebp = document.getElementById('chipWebp');
 
 const swatchButtons = Array.from(document.querySelectorAll('#paletteGroup .swatch'));
 const footHostBtn = document.getElementById('footHostBtn');
@@ -56,6 +58,7 @@ function normalizeState(raw) {
   if (typeof s.extraMedia !== 'boolean') {
     s.extraMedia = raw && (raw.enableCanvas === false || raw.enableBgImages === false) ? false : true;
   }
+  s.convertWebp = s.convertWebp !== false;
   s.maxBufferMB = Math.max(10, Math.min(150, Number(s.maxBufferMB) || 60));
   if (!Array.isArray(s.disabledHosts)) s.disabledHosts = [];
   const cleanMap = {};
@@ -131,6 +134,7 @@ function render() {
   chipHD.setAttribute('aria-pressed', String(Boolean(state.upgradeHD)));
   chipPill.setAttribute('aria-pressed', String(Boolean(state.showBadge)));
   chipExtra.setAttribute('aria-pressed', String(Boolean(state.extraMedia)));
+  chipWebp.setAttribute('aria-pressed', String(Boolean(state.convertWebp)));
 
   for (const sw of swatchButtons) {
     sw.setAttribute('aria-checked', String(sw.dataset.palette === state.palette));
@@ -228,6 +232,7 @@ optBufferMB.addEventListener('blur', endDragVisual);
 chipHD.addEventListener('click', () => savePatch({ upgradeHD: !state.upgradeHD }));
 chipPill.addEventListener('click', () => savePatch({ showBadge: !state.showBadge }));
 chipExtra.addEventListener('click', () => savePatch({ extraMedia: !state.extraMedia }));
+chipWebp.addEventListener('click', () => savePatch({ convertWebp: !state.convertWebp }));
 
 for (const sw of swatchButtons) {
   sw.addEventListener('click', () => {

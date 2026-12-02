@@ -1,14 +1,91 @@
-# DragAnything (v3.5.0 — Pure Chrome Extension, Material 3 Expressive)
+<p align="center">
+  <img src="docs/images/mascot.gif" width="120" height="120" alt="DragAnything's purple blob mascot blinking and looking around in a gentle loop">
+</p>
+<h1 align="center">DragAnything</h1>
+<p align="center"><strong>See it. Drag it. Keep it.</strong></p>
+<p align="center">Bring images, video, audio, SVGs, and Canvas artwork out of your browser.</p>
+<p align="center"><strong>Chrome &amp; Brave</strong> &nbsp;·&nbsp; Manifest V3 &nbsp;·&nbsp; v3.7.0</p>
+<p align="center">
+  <a href="#install">Install</a> &nbsp; / &nbsp;
+  <a href="#in-action">Demo</a> &nbsp; / &nbsp;
+  <a href="docs/README.md">Documentation</a> &nbsp; / &nbsp;
+  <a href="https://github.com/WildinFree/DragAnything/issues">Report an issue</a>
+</p>
 
-Drag any HD video, image, audio clip, inline SVG, or Canvas directly from Chrome onto your Desktop, File Explorer / Finder, or desktop apps — zero companion software or external setup required.
+---
 
-## Install / Update
-1. Unzip `DragAnything-v10.zip` and replace your previous `DragAnything` folder.
-2. Open `chrome://extensions/` and turn on **Developer mode**.
-3. Click **Reload** on DragAnything (or **Load unpacked** and select the `DragAnything` folder).
+Hover over media, grab the floating handle, and drag it to your Desktop, a folder, or an app that accepts file drops. Prefer a click? The **↓** button saves it for you. Static WebP and AVIF images can become PNGs automatically, right in the browser.
 
-## Highlights
-- **Zero-Setup Pure Extension:** Removed `yt-dlp`, Python companion host, and `nativeMessaging` permissions completely.
-- **Per-Site Transfer Mode:** Defaults to `Blob` (same-origin pre-buffering up to 150 MB), with per-site persistence if you switch a site to `Direct` or `Bypass`.
-- **Smart Media Filtering:** Skips profile pictures, circular avatars, site logos, and small UI icons so the floating drag pill only appears on actual media.
-- **HD Extraction:** Automatically resolves full-resolution originals on Instagram, Threads, Pinterest, X/Twitter, Reddit, TikTok, and general sites.
+## In action
+
+![DragAnything in action: hover to reveal the PNG pill, drag artwork into a browser preview, then quick-save the converted PNG](docs/demo.gif)
+
+*Captured with the real extension and the included local sample. The browser drop target previews the source URL; the final ↓ action saves the converted PNG. External file drops depend on your browser, OS, and destination app.*
+
+## A small handle, a useful set of tools
+
+- **Drag more than pictures.** Accessible images, direct video/audio files, inline SVG, CSS backgrounds, and readable Canvas elements.
+- **Keep useful formats.** Convert static WebP/AVIF to PNG when preparation succeeds; preserve detected animation in its original format.
+- **Choose how to transfer.** Local Blob buffering, direct media URLs, or a Save As workflow, with preferences remembered per site.
+- **Find better sources.** Best-effort original/HD resolution for supported page structures, including Instagram/Threads, Pinterest, X, Reddit, and TikTok.
+- **Stay out of the way.** Filter small icons, logos, and avatars. Temporarily quiet the download bubble during transfers, then restore it.
+- **Make it yours.** Fig, Sage, Clay, and Tide palettes, automatic light/dark appearance, and a blinking blob mascot.
+
+![Actual DragAnything popup in light and dark modes](docs/images/ui-overview.png)
+
+## Install
+
+1. [Download the ZIP](https://github.com/WildinFree/DragAnything/archive/refs/heads/main.zip) and extract it to a permanent folder, or clone it:
+
+   ```sh
+   gh repo clone WildinFree/DragAnything
+   ```
+
+2. Open `chrome://extensions/` or `brave://extensions/`.
+3. Turn on **Developer mode** → **Load unpacked** → select the folder containing `manifest.json`.
+4. Pin DragAnything and **refresh your open webpages**.
+
+No build step, account, or API key is required. Keep the unpacked folder where you installed it.
+
+**Updating?** Replace the existing folder's files (or pull the latest Git changes), click **Reload** on the extension card, then refresh your webpages. [Full setup guide →](docs/getting-started.md)
+
+## Use it
+
+1. **Hover** over a supported piece of media. The floating pill shows its format.
+2. **Drag** the grip/format side to a folder or compatible application. Give videos a moment to buffer; repeat the drag if prompted.
+3. Or click **↓** to save. **Shift-click ↓** to request a Save As location.
+
+Open the toolbar popup to pause a site, change the transfer mode, adjust the buffer cap, or choose a palette.
+
+| Transfer mode | Behavior |
+| --- | --- |
+| **Blob** · default | Pre-buffer eligible media locally for file dragging. The input cap defaults to **60 MB**, adjustable from **10–150 MB**. |
+| **Direct** | Drag the resolved source URL without normal Blob pre-buffering. Enabled image conversion can still prepare an image. |
+| **Bypass** | Keep buffering enabled and make the **↓** button request a Save As picker, with a download fallback. |
+
+Modes are remembered per hostname on normal webpages. Bypass changes the save button; it does not open a picker when you drag or override browser policy. [All controls and defaults →](docs/settings.md)
+
+## What works, and where
+
+DragAnything targets **Chrome and Brave** using Chromium's file-drag and extension APIs. Desktop, File Explorer, Finder, and media/design apps can accept transfers when the destination supports them. Other browsers and individual apps need their own testing.
+
+Sources must expose accessible media. **DRM, HLS/DASH segments, and general YouTube/Netflix/Twitch stream downloading are not supported.** Cross-origin restrictions, expiring URLs, site changes, unreadable Canvas elements, and browser/device policies can affect a transfer. HD selection is best effort.
+
+If a drop fails, try the **↓** button or another transfer mode. [Troubleshooting →](docs/troubleshooting.md)
+
+## Privacy at a glance
+
+Media preparation and PNG conversion happen in the browser. The extension has no analytics integration or media-upload backend in this source. It requests broad site access to detect/fetch media, observes media response metadata, and stores preferences with browser sync storage. Some source requests use your existing site session. The popup loads fonts from Google Fonts.
+
+The global and per-site switches pause the drag UI/actions; browser site-access settings or disabling the extension provide broader access control. [Permissions and network details →](docs/privacy.md)
+
+## Explore the project
+
+| Resource | Contents |
+| --- | --- |
+| [Documentation](docs/README.md) | Setup, settings, troubleshooting, and privacy. |
+| [UI gallery & media](docs/media.md) | All palettes, dark mode, screenshots, GIFs, and asset sources. |
+| [Development](docs/development.md) | Architecture, reload workflow, and manual verification. |
+| [Local playground](docs/demo/index.html) | Original sample artwork and a browser drop preview. Run `node docs/scripts/serve.mjs`, then open the printed URL. |
+
+The extension lives in `src/`; browser entry points and permissions are declared in `manifest.json`. Documentation assets and their generation tools live in `docs/`.

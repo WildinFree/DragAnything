@@ -1,4 +1,4 @@
-/* DragAnything v3.5.0 — Material 3 Expressive */
+/* DragAnything v3.7.0 — Material 3 Expressive */
 :root {
   --font-display: "Bricolage Grotesque", "Segoe UI Variable Display", ui-rounded, system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
@@ -731,24 +731,26 @@ input:focus-visible {
 }
 
 /* ==================== M3 Expressive Shape-Morphing Filter Chips ==================== */
-.chip-row {
-  display: flex;
-  align-items: center;
+.chip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
 
 .m3-chip {
   height: 34px;
-  padding: 0 12px 0 9px;
+  padding: 0 11px;
   border-radius: 10px;
   background: var(--md-surface-low);
   box-shadow: inset 0 0 0 1px var(--md-outline-variant);
   color: var(--md-on-surface-var);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   transition:
     border-radius 0.38s var(--spring-fast),
     background-color 0.2s var(--spring-effects),
@@ -756,8 +758,6 @@ input:focus-visible {
     box-shadow 0.2s var(--spring-effects),
     transform 0.32s var(--spring-fast);
 }
-
-.m3-chip:last-child { flex: 1; justify-content: center; }
 .m3-chip:hover { background: var(--md-surface-high); }
 .m3-chip:active { border-radius: 8px; transform: scale(0.95); }
 

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DragAnything · Local playground</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#faf9fc;color:#29232f;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+    main{max-width:1080px;padding:36px 44px 30px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ded9e5;padding-bottom:18px}
+    .brand{display:flex;gap:10px;align-items:center;font-weight:700;letter-spacing:-.5px;font-size:20px}.brand img{width:28px;height:28px}.tag{font-size:11px;letter-spacing:1.7px;color:#746b80}
+    h1{font-size:44px;line-height:1.12;font-weight:650;letter-spacing:-1.8px;margin:30px 0 10px}p{color:#706879;margin:0}.grid{display:grid;grid-template-columns:1.14fr 1fr;gap:28px;margin-top:28px}
+    .label{font:600 11px/1.4 "Segoe UI",sans-serif;letter-spacing:1.3px;color:#766c83;margin-bottom:10px}.media{border:1px solid #ddd6e8;border-radius:15px;overflow:hidden;background:#e9e3f6;position:relative}
+    #sample{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.caption{padding:13px 16px;background:#fff;display:flex;justify-content:space-between;font-size:12px;color:#756c80}.caption strong{color:#41364e;font-weight:600}
+    #drop{min-height:345px;border:1px dashed #b4a6ce;border-radius:15px;background:#f1edf7;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:28px;transition:background .15s}
+    #drop.over{background:#e5dbf5;border-color:#7554e6}#drop.done{background:#ece9f2;border-style:solid}#drop h2{font-size:23px;letter-spacing:-.6px;font-weight:600;margin:16px 0 6px}.drop-icon{font-size:31px;line-height:1;color:#7554e6}
+    #preview{width:155px;border-radius:9px;display:none}#drop.done #preview{display:block}#drop.done .drop-icon{display:none}#detail{font-size:12px;overflow-wrap:anywhere;max-width:290px}#result{margin-top:18px;color:#6750a4;font-size:12px;min-height:20px}
+    footer{display:flex;justify-content:space-between;margin-top:25px;padding-top:16px;border-top:1px solid #ded9e5;font-size:11px;color:#8a8194}code{font-family:Consolas,monospace;font-size:11px}
+    @media(max-width:720px){main{padding:24px}.grid{grid-template-columns:1fr}h1{font-size:36px}.tag{display:none}}
+  </style>
+</head>
+<body>
+<main>
+  <header><div class="brand"><img src="../../icons/icon48.png" alt="">DragAnything</div><span class="tag">LOCAL PLAYGROUND / V3.7.0</span></header>
+  <h1>See it. Drag it. Keep it.</h1>
+  <p>Hover over the artwork. Grab the floating handle. Drop it on the right.</p>
+  <div class="grid">
+    <section><div class="label">01 / HOVER &amp; DRAG</div><div class="media"><img id="sample" src="quiet-orbit.webp" alt="Quiet orbit, a lavender landscape with a peach sun" draggable="true"><div class="caption"><strong>Quiet orbit</strong><span>WebP source · original artwork</span></div></div></section>
+    <section><div class="label">02 / PREVIEW THE DROP</div><div id="drop" tabindex="0" aria-label="Demo drop target"><span class="drop-icon">↘</span><img id="preview" alt="Transferred artwork"><h2 id="status">Drop the artwork here</h2><p id="detail">Try the drag here, then use the ↓ button<br>to save the converted PNG.</p><div id="result" aria-live="polite">Waiting for a drag</div></div></section>
+  </div>
+  <footer><span>Real extension UI · local sample · no account needed</span><span>Browser drop inspector; desktop file saving is a separate workflow.</span></footer>
+</main>
+<script>
+  const drop = document.getElementById('drop');
+  drop.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', async event => {
+    event.preventDefault();
+    drop.classList.remove('over');
+    const payload = event.dataTransfer.getData('DownloadURL');
+    window.lastDrop = {types:[...event.dataTransfer.types], data:Object.fromEntries([...event.dataTransfer.types].map(type => [type,event.dataTransfer.getData(type)]))};
+    const match = payload.match(/^([^:]+):([^:]+):([\s\S]+)$/);
+    const uri = event.dataTransfer.getData('text/uri-list').split('\n').find(line => line && !line.startsWith('#'));
+    if (!match && !uri) {
+      document.getElementById('status').textContent = 'Native browser drag';
+      document.getElementById('detail').textContent = 'Load DragAnything, refresh this page, and try again.';
+      return;
+    }
+    const [, mime, name, url] = match || ['', '', 'quiet-orbit.webp', uri];
+    window.lastTransfer = { mime, name, url, types: [...event.dataTransfer.types] };
+    const response = await fetch(url);
+    const blob = await response.blob();
+    window.lastTransfer.bytes = blob.size;
+    document.getElementById('preview').src = URL.createObjectURL(blob);
+    document.getElementById('status').textContent = 'Preview received.';
+    document.getElementById('detail').textContent = name;
+    document.getElementById('result').textContent = match ? `${mime} · DownloadURL received` : 'Media URL received · use ↓ to save as PNG';
+    drop.classList.add('done');
+  });
+</script>
+</body>
+</html>

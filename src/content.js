@@ -1,4 +1,4 @@
-// DragAnything v3.5.0 - Content Script (ISOLATED World)
+// DragAnything v3.7.0 - Content Script (ISOLATED World)
 // Pure Chrome extension for dragging HD videos, images, audio clips, SVGs & Canvas directly onto your PC.
 (() => {
   'use strict';
@@ -24,6 +24,7 @@
     upgradeHD: true,
     showBadge: true,
     extraMedia: true,
+    convertWebp: true,
     maxBufferMB: 60,
     palette: 'fig',           // 'fig' | 'sage' | 'clay' | 'tide'
     disabledHosts: []
@@ -43,6 +44,7 @@
     if (typeof s.extraMedia !== 'boolean') {
       s.extraMedia = raw && (raw.enableCanvas === false || raw.enableBgImages === false) ? false : true;
     }
+    s.convertWebp = s.convertWebp !== false;
     s.maxBufferMB = Math.max(10, Math.min(150, Number(s.maxBufferMB) || 60));
     if (!Array.isArray(s.disabledHosts)) s.disabledHosts = [];
     const cleanMap = {};
@@ -110,6 +112,12 @@
         const refreshed = resolveCandidateSync(armedState.candidate);
         if (refreshed) {
           armedState.resolved = refreshed;
+          if (settings.convertWebp && refreshed.url) {
+            const cached = getCachedBlob(refreshed.url);
+            if (cached && cached.convertible && !cached.pngBlobUrl) {
+              ensureEntryPngConverted(refreshed.url, cached);
+            }
+          }
           updateBadge(armedState.candidate.mediaEl, refreshed);
         }
       }
@@ -192,6 +200,199 @@
     return entry;
   }
 
+  function revokeEntryUrls(entry) {
+    if (!entry) return;
+    if (entry.blobUrl) {
+      try { URL.revokeObjectURL(entry.blobUrl); } catch (_) {}
+    }
+    if (entry.pngBlobUrl) {
+      try { URL.revokeObjectURL(entry.pngBlobUrl); } catch (_) {}
+    }
+  }
+
+  function isAnimatedWebpBytes(bytes) {
+    if (!bytes || bytes.length < 24) return false;
+    if (
+      bytes[0] !== 0x52 || bytes[1] !== 0x49 || bytes[2] !== 0x46 || bytes[3] !== 0x46 ||
+      bytes[8] !== 0x57 || bytes[9] !== 0x45 || bytes[10] !== 0x42 || bytes[11] !== 0x50
+    ) {
+      return false;
+    }
+    // VP8X extended WebP: bit 1 (0x02) of byte 20 indicates animation
+    if (bytes[12] === 0x56 && bytes[13] === 0x50 && bytes[14] === 0x38 && bytes[15] === 0x58) {
+      return (bytes[20] & 0x02) !== 0;
+    }
+    return false;
+  }
+
+  async function detectConvertibleImageFormat(blob, mimeHint) {
+    if (!blob || !blob.size) return '';
+    const m = (mimeHint || blob.type || '').split(';')[0].trim().toLowerCase();
+    try {
+      const headBuf = await blob.slice(0, 32).arrayBuffer();
+      const b = new Uint8Array(headBuf);
+      if (b.length >= 12) {
+        // WebP: RIFF....WEBP
+        if (
+          b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+          b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
+        ) {
+          return isAnimatedWebpBytes(b) ? 'animated' : 'image/webp';
+        }
+        // ISO BMFF (AVIF / AVIS): ....ftyp<brand>
+        if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) {
+          const brand = String.fromCharCode(b[8], b[9], b[10], b[11]);
+          if (brand === 'avis') return 'animated';
+          if (brand === 'avif') return 'image/avif';
+          if (brand === 'mif1' && m === 'image/avif') return 'image/avif';
+        }
+      }
+    } catch (_) {}
+    if (m === 'image/webp' || m === 'image/avif') return m;
+    return '';
+  }
+
+  async function convertImageBlobToPng(blob) {
+    if (!blob || !blob.size) return null;
+    let bmp = null;
+    try {
+      if (typeof createImageBitmap === 'function') {
+        bmp = await createImageBitmap(blob);
+      }
+    } catch (_) {
+      bmp = null;
+    }
+
+    if (bmp) {
+      try {
+        const w = bmp.width;
+        const h = bmp.height;
+        if (!w || !h || w * h > 36000000) return null;
+        if (typeof OffscreenCanvas === 'function') {
+          const oc = new OffscreenCanvas(w, h);
+          const ctx = oc.getContext('2d');
+          if (!ctx) return null;
+          ctx.drawImage(bmp, 0, 0);
+          const png = await oc.convertToBlob({ type: 'image/png' });
+          return png && png.size ? png : null;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(bmp, 0, 0);
+        return await new Promise((resolve) => canvas.toBlob((b) => resolve(b && b.size ? b : null), 'image/png'));
+      } finally {
+        try { bmp.close(); } catch (_) {}
+      }
+    }
+
+    return await new Promise((resolve) => {
+      const objUrl = URL.createObjectURL(blob);
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const w = im.naturalWidth;
+          const h = im.naturalHeight;
+          if (!w || !h || w * h > 36000000) {
+            resolve(null);
+            return;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.drawImage(im, 0, 0);
+          canvas.toBlob((b) => resolve(b && b.size ? b : null), 'image/png');
+        } catch (_) {
+          resolve(null);
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      };
+      im.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(null);
+      };
+      im.src = objUrl;
+    });
+  }
+
+  const pngConvertInFlight = new Map();
+
+  async function ensureEntryPngConverted(key, entry) {
+    if (!entry || !entry.blob) return entry;
+    if (entry.pngBlobUrl) return entry;
+    if (entry.animated) return entry;
+    if (pngConvertInFlight.has(key)) return pngConvertInFlight.get(key);
+
+    const p = (async () => {
+      const fmt = entry.detectedConvertible !== undefined
+        ? entry.detectedConvertible
+        : await detectConvertibleImageFormat(entry.blob, entry.mime);
+      entry.detectedConvertible = fmt;
+
+      if (fmt === 'animated') {
+        entry.animated = true;
+        entry.convertible = false;
+        return entry;
+      }
+      if (fmt !== 'image/webp' && fmt !== 'image/avif') {
+        entry.convertible = false;
+        return entry;
+      }
+
+      entry.convertible = true;
+      entry.mime = fmt;
+      if (!settings.convertWebp) return entry;
+
+      const pngBlob = await convertImageBlobToPng(entry.blob);
+      if (pngBlob && pngBlob.size > 0) {
+        if (entry.pngBlobUrl) {
+          try { URL.revokeObjectURL(entry.pngBlobUrl); } catch (_) {}
+        }
+        entry.pngBlob = pngBlob;
+        entry.pngBlobUrl = URL.createObjectURL(pngBlob);
+        entry.pngSize = pngBlob.size;
+        if (armedState && armedState.resolved && armedState.resolved.url === key) {
+          refreshActivePillLabel();
+        }
+      }
+      return entry;
+    })().finally(() => {
+      pngConvertInFlight.delete(key);
+    });
+
+    pngConvertInFlight.set(key, p);
+    return p;
+  }
+
+  function getActiveBlobPayload(entry) {
+    if (!entry) return null;
+    if (settings.convertWebp && entry.pngBlob && entry.pngBlobUrl) {
+      return {
+        blob: entry.pngBlob,
+        blobUrl: entry.pngBlobUrl,
+        mime: 'image/png',
+        ext: 'png',
+        converted: true
+      };
+    }
+    const ext = MIME_TO_EXT[entry.mime] || '';
+    return {
+      blob: entry.blob,
+      blobUrl: entry.blobUrl,
+      mime: entry.mime,
+      ext,
+      converted: false
+    };
+  }
+
   function putCachedBlob(key, blob, mime) {
     const maxSingle = getMaxSingleBlobBytes();
     const maxTotal = Math.max(90 * 1024 * 1024, maxSingle + 35 * 1024 * 1024);
@@ -205,7 +406,7 @@
     if (blobCache.has(key)) {
       const old = blobCache.get(key);
       blobTotalBytes -= old.size;
-      try { URL.revokeObjectURL(old.blobUrl); } catch (_) {}
+      revokeEntryUrls(old);
       blobCache.delete(key);
     }
 
@@ -218,7 +419,7 @@
       blobCache.delete(oldestKey);
       if (oldest) {
         blobTotalBytes -= oldest.size;
-        try { URL.revokeObjectURL(oldest.blobUrl); } catch (_) {}
+        revokeEntryUrls(oldest);
       }
     }
 
@@ -235,6 +436,11 @@
       blobUrl,
       size: typedBlob.size,
       mime: cleanMime,
+      pngBlob: null,
+      pngBlobUrl: '',
+      pngSize: 0,
+      convertible: false,
+      animated: false,
       ts: Date.now()
     };
     blobCache.set(key, entry);
@@ -244,7 +450,7 @@
 
   function clearAllCachedBlobs() {
     for (const entry of blobCache.values()) {
-      try { URL.revokeObjectURL(entry.blobUrl); } catch (_) {}
+      revokeEntryUrls(entry);
     }
     blobCache.clear();
     blobTotalBytes = 0;
@@ -269,6 +475,13 @@
       const p = blobProgress.get(r.url);
       if (p && p > 0 && p < 100) {
         pillLabelEl.textContent = `${r.label} · ${p}%`;
+        return;
+      }
+    }
+    if (settings.convertWebp && !r.isVideo && !r.isAudio && r.url) {
+      const cached = getCachedBlob(r.url);
+      if (cached && cached.pngBlobUrl) {
+        pillLabelEl.textContent = 'PNG';
         return;
       }
     }
@@ -355,10 +568,15 @@
   }
 
   async function ensureBlobBuffered(url, fallbackMime) {
-    if (!url || !url.startsWith('http')) return null;
+    if (!url || !/^(https?:|blob:|data:)/i.test(url)) return null;
 
     const cached = getCachedBlob(url);
-    if (cached) return cached;
+    if (cached) {
+      if (settings.convertWebp && !cached.pngBlobUrl && !cached.animated && cached.detectedConvertible !== '') {
+        await ensureEntryPngConverted(url, cached);
+      }
+      return cached;
+    }
     if (blobTooLarge.has(url)) return null;
 
     const failedTs = blobFailed.get(url);
@@ -371,39 +589,56 @@
     const maxSingle = getMaxSingleBlobBytes();
 
     const promise = (async () => {
-      if (!shouldSkipInPageFetch(url)) {
-        try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 12000);
-          const res = await fetch(url, {
-            method: 'GET',
-            mode: 'cors',
-            credentials: 'omit',
-            signal: controller.signal
-          });
-          clearTimeout(timer);
+      let entry = null;
 
-          if (res.ok) {
-            const cl = parseInt(res.headers.get('content-length') || '0', 10);
-            if (!Number.isNaN(cl) && cl > maxSingle) {
-              blobTooLarge.add(url);
-              return null;
-            }
-            const blob = await res.blob();
-            if (blob && blob.size > 0 && blob.size <= maxSingle) {
-              const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-              const entry = putCachedBlob(url, blob, (ct && ct !== 'application/octet-stream') ? ct : fallbackMime);
-              if (entry) return entry;
-            }
+      if (url.startsWith('blob:') || url.startsWith('data:')) {
+        try {
+          const res = await fetch(url);
+          const blob = await res.blob();
+          if (blob && blob.size > 0 && blob.size <= maxSingle) {
+            entry = putCachedBlob(url, blob, blob.type || fallbackMime);
           }
         } catch (_) {}
+      } else {
+        if (!shouldSkipInPageFetch(url)) {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 12000);
+            const res = await fetch(url, {
+              method: 'GET',
+              mode: 'cors',
+              credentials: 'omit',
+              signal: controller.signal
+            });
+            clearTimeout(timer);
+
+            if (res.ok) {
+              const cl = parseInt(res.headers.get('content-length') || '0', 10);
+              if (!Number.isNaN(cl) && cl > maxSingle) {
+                blobTooLarge.add(url);
+                return null;
+              }
+              const blob = await res.blob();
+              if (blob && blob.size > 0 && blob.size <= maxSingle) {
+                const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+                entry = putCachedBlob(url, blob, (ct && ct !== 'application/octet-stream') ? ct : fallbackMime);
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (!entry) {
+          entry = await fetchMediaViaBackgroundPort(url, fallbackMime);
+          if (!entry && !blobTooLarge.has(url)) {
+            blobFailed.set(url, Date.now());
+          }
+        }
       }
 
-      const bgEntry = await fetchMediaViaBackgroundPort(url, fallbackMime);
-      if (!bgEntry && !blobTooLarge.has(url)) {
-        blobFailed.set(url, Date.now());
+      if (entry && settings.convertWebp && !String(fallbackMime || '').startsWith('video/') && !String(fallbackMime || '').startsWith('audio/')) {
+        await ensureEntryPngConverted(url, entry);
       }
-      return bgEntry;
+      return entry;
     })()
       .finally(() => {
         blobInFlight.delete(url);
@@ -424,16 +659,41 @@
     return promise;
   }
 
+  function isImageCandidateForConvert(resolved) {
+    if (!settings.convertWebp || !resolved || resolved.isVideo || resolved.isAudio) return false;
+    if (resolved.kind !== 'image' && resolved.kind !== 'bg') return false;
+    return true;
+  }
+
   function scheduleHoverPrebuffer(resolved) {
     clearTimeout(hoverBufferTimer);
-    if (!shouldPrebuffer() || !resolved || !resolved.ready) return;
-    if (!resolved.url || !resolved.url.startsWith('http')) return;
-    if (getCachedBlob(resolved.url) || blobInFlight.has(resolved.url)) return;
+    if (!resolved || !resolved.ready || !resolved.url) return;
 
+    const wantConvert = isImageCandidateForConvert(resolved);
+    if (!shouldPrebuffer() && !wantConvert) return;
+
+    const existing = getCachedBlob(resolved.url);
+    if (existing) {
+      if (wantConvert && !existing.pngBlobUrl && !existing.animated && existing.detectedConvertible !== '') {
+        ensureEntryPngConverted(resolved.url, existing);
+      }
+      return;
+    }
+
+    if (blobInFlight.has(resolved.url)) return;
+    if (!resolved.url.startsWith('http')) {
+      if (wantConvert && (resolved.mime === 'image/webp' || resolved.mime === 'image/avif')) {
+        ensureBlobBuffered(resolved.url, resolved.mime);
+      }
+      return;
+    }
+
+    // Start immediately for WebP/AVIF conversion so PNG is ready before user even drags!
+    const delay = wantConvert && (resolved.mime === 'image/webp' || resolved.mime === 'image/avif') ? 0 : 15;
     hoverBufferTimer = setTimeout(() => {
       if (!armedState || !armedState.resolved || armedState.resolved.url !== resolved.url) return;
       ensureBlobBuffered(resolved.url, resolved.mime);
-    }, 15);
+    }, delay);
   }
 
   function prebufferVideoElement(el) {
@@ -835,16 +1095,27 @@
     const mime = item.mime || 'application/octet-stream';
     const ext = (item.ext || filename.split('.').pop() || '').toLowerCase();
 
+    // Check if we already converted this WebP/AVIF to PNG so Save As suggests .png!
+    const preEntry = getCachedBlob(item.url);
+    const prePayload = getActiveBlobPayload(preEntry);
+    const expectPng = Boolean(
+      (prePayload && prePayload.converted) ||
+      (settings.convertWebp && (mime === 'image/webp' || mime === 'image/avif'))
+    );
+    const pickerMime = expectPng ? 'image/png' : mime;
+    const pickerExt = expectPng ? 'png' : ext;
+    const pickerFilename = expectPng ? sanitizeFilename(item.filename, 'png') : filename;
+
     if (typeof window.showSaveFilePicker === 'function') {
       let fileHandle = null;
       let aborted = false;
       try {
-        const pickerOpts = { suggestedName: filename };
-        if (SAFE_PICKER_MIMES.has(mime) && ext) {
+        const pickerOpts = { suggestedName: pickerFilename };
+        if (SAFE_PICKER_MIMES.has(pickerMime) && pickerExt) {
           pickerOpts.types = [
             {
-              description: mime.startsWith('video/') ? 'Video' : mime.startsWith('audio/') ? 'Audio' : 'Image',
-              accept: { [mime]: [`.${ext}`] }
+              description: pickerMime.startsWith('video/') ? 'Video' : pickerMime.startsWith('audio/') ? 'Audio' : 'Image',
+              accept: { [pickerMime]: [`.${pickerExt}`] }
             }
           ];
         }
@@ -857,28 +1128,29 @@
 
       if (fileHandle) {
         try {
-          showProgressCard({ mode: 'active', title: filename, subtitle: 'Downloading…', percent: -1 });
+          showProgressCard({ mode: 'active', title: pickerFilename, subtitle: 'Downloading…', percent: -1 });
           let blob = null;
-          if (item.url.startsWith('blob:') || item.url.startsWith('data:')) {
+          const progTimer = setInterval(() => {
+            const p = blobProgress.get(item.url);
+            if (typeof p === 'number' && p > 0) {
+              showProgressCard({ mode: 'active', title: pickerFilename, subtitle: `Downloading… ${p}%`, percent: p });
+            }
+          }, 180);
+          const entry = await ensureBlobBuffered(item.url, mime);
+          clearInterval(progTimer);
+          const payload = getActiveBlobPayload(entry);
+          if (payload && payload.blob) {
+            blob = payload.blob;
+          } else if (item.url.startsWith('blob:') || item.url.startsWith('data:')) {
             const r = await fetch(item.url);
             blob = await r.blob();
-          } else {
-            const progTimer = setInterval(() => {
-              const p = blobProgress.get(item.url);
-              if (typeof p === 'number' && p > 0) {
-                showProgressCard({ mode: 'active', title: filename, subtitle: `Downloading… ${p}%`, percent: p });
-              }
-            }, 180);
-            const entry = getCachedBlob(item.url) || (await ensureBlobBuffered(item.url, mime));
-            clearInterval(progTimer);
-            if (entry && entry.blob) blob = entry.blob;
           }
 
           if (blob) {
             const writable = await fileHandle.createWritable();
             await writable.write(blob);
             await writable.close();
-            showProgressCard({ mode: 'done', title: filename, subtitle: 'Saved to disk', percent: 100, autoHideMs: 4200 });
+            showProgressCard({ mode: 'done', title: pickerFilename, subtitle: 'Saved to disk', percent: 100, autoHideMs: 4200 });
             return true;
           }
         } catch (_) {
@@ -893,25 +1165,23 @@
   async function saveViaAnchorOrBackground(item, forceSaveAsFallback = false) {
     if (!item || !item.url) return false;
     const filename = sanitizeFilename(item.filename, item.ext || 'mp4');
+    const wantConvert = isImageCandidateForConvert(item);
 
-    if (item.url.startsWith('blob:') || item.url.startsWith('data:')) {
-      try {
-        chrome.runtime.sendMessage({
-          type: 'REGISTER_DRAG_INTENT',
-          filename,
-          url: item.url,
-          dragUrl: item.url,
-          mime: item.mime,
-          ext: item.ext
-        });
-      } catch (_) {}
-      triggerAnchorDownload(item.url, filename);
+    if ((item.url.startsWith('blob:') || item.url.startsWith('data:')) && !(wantConvert && (item.mime === 'image/webp' || item.mime === 'image/avif'))) {
+      registerIntentThen(
+        { filename, url: item.url, dragUrl: item.url, mime: item.mime, ext: item.ext },
+        () => triggerAnchorDownload(item.url, filename)
+      );
       showToast(`Saving ${filename}`);
       return true;
     }
 
     let entry = getCachedBlob(item.url);
-    if (!entry && shouldPrebuffer() && !blobTooLarge.has(item.url)) {
+    if (entry && wantConvert && !entry.pngBlobUrl && !entry.animated && entry.detectedConvertible !== '') {
+      entry = await ensureEntryPngConverted(item.url, entry);
+    }
+
+    if (!entry && (shouldPrebuffer() || wantConvert) && !blobTooLarge.has(item.url)) {
       showProgressCard({ mode: 'active', title: filename, subtitle: 'Downloading…', percent: -1 });
       const progTimer = setInterval(() => {
         const p = blobProgress.get(item.url);
@@ -923,25 +1193,42 @@
       clearInterval(progTimer);
     }
 
-    if (entry && entry.blobUrl) {
-      try {
-        chrome.runtime.sendMessage({
-          type: 'REGISTER_DRAG_INTENT',
-          filename,
-          url: item.url,
-          dragUrl: entry.blobUrl,
-          mime: entry.mime || item.mime,
-          ext: item.ext
-        });
-      } catch (_) {}
-      triggerAnchorDownload(entry.blobUrl, filename);
-      showProgressCard({ mode: 'done', title: filename, subtitle: 'Saved to Downloads', percent: 100, autoHideMs: 3600 });
+    const payload = getActiveBlobPayload(entry);
+    if (payload && payload.blobUrl) {
+      const outMime = payload.mime || item.mime;
+      const outExt = payload.ext || item.ext || 'png';
+      const outName = sanitizeFilename(item.filename, outExt);
+      registerIntentThen(
+        { filename: outName, url: item.url, dragUrl: payload.blobUrl, mime: outMime, ext: outExt },
+        () => triggerAnchorDownload(payload.blobUrl, outName)
+      );
+      const doneNote = payload.converted ? 'Converted to PNG · Saved to Downloads' : 'Saved to Downloads';
+      showProgressCard({ mode: 'done', title: outName, subtitle: doneNote, percent: 100, autoHideMs: 3600 });
       return true;
     }
 
     hideProgressCard();
     downloadViaChromeApi(item, filename, forceSaveAsFallback);
     return true;
+  }
+
+  function registerIntentThen(payload, fn) {
+    let ran = false;
+    const go = () => {
+      if (ran) return;
+      ran = true;
+      clearTimeout(guard);
+      fn();
+    };
+    const guard = setTimeout(go, 120);
+    try {
+      chrome.runtime.sendMessage({ type: 'REGISTER_DRAG_INTENT', ...payload }, () => {
+        void chrome.runtime.lastError;
+        go();
+      });
+    } catch (_) {
+      go();
+    }
   }
 
   function triggerAnchorDownload(href, filename) {
@@ -2859,8 +3146,10 @@
       return false;
     }
 
-    const cachedBlob = shouldPrebuffer() ? getCachedBlob(resolved.url) : null;
-    const usingLocalBlob = Boolean(cachedBlob && cachedBlob.blobUrl);
+    const wantConvert = isImageCandidateForConvert(resolved);
+    const cachedEntry = (shouldPrebuffer() || wantConvert) ? getCachedBlob(resolved.url) : null;
+    const activePayload = getActiveBlobPayload(cachedEntry);
+    const usingLocalBlob = Boolean(activePayload && activePayload.blobUrl);
 
     if (
       shouldPrebuffer() &&
@@ -2881,14 +3170,16 @@
       return false;
     }
 
-    const dragUrl = usingLocalBlob ? cachedBlob.blobUrl : resolved.url;
+    const dragUrl = usingLocalBlob ? activePayload.blobUrl : resolved.url;
     const safeUrl = dragUrl.replace(/ /g, '%20');
 
     let mime = resolved.mime;
     let ext = resolved.ext;
-    if (cachedBlob && cachedBlob.mime && MIME_TO_EXT[cachedBlob.mime]) {
-      mime = cachedBlob.mime;
-      ext = MIME_TO_EXT[cachedBlob.mime];
+    let ghostLabel = resolved.label;
+    if (activePayload && activePayload.mime && MIME_TO_EXT[activePayload.mime]) {
+      mime = activePayload.mime;
+      ext = MIME_TO_EXT[activePayload.mime];
+      if (activePayload.converted) ghostLabel = 'PNG';
     }
 
     const safeName = sanitizeFilename(resolved.filename, ext);
@@ -2905,7 +3196,7 @@
       });
     } catch (_) {}
 
-    if (shouldPrebuffer() && !usingLocalBlob && resolved.url.startsWith('http') && !blobTooLarge.has(resolved.url)) {
+    if ((shouldPrebuffer() || wantConvert) && !usingLocalBlob && resolved.url.startsWith('http') && !blobTooLarge.has(resolved.url)) {
       ensureBlobBuffered(resolved.url, mime);
     }
 
@@ -2916,7 +3207,7 @@
     e.dataTransfer.setData('text/plain', resolved.url);
 
     try {
-      const ghost = createDragGhost({ ...resolved, filename: safeName });
+      const ghost = createDragGhost({ ...resolved, label: ghostLabel, filename: safeName });
       if (ghost) {
         e.dataTransfer.setDragImage(ghost, 22, 18);
         setTimeout(() => { try { ghost.remove(); } catch (_) {} }, 80);
