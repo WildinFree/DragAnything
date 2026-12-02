@@ -1,6 +1,6 @@
 # UI gallery and media sources
 
-All popup and page-overlay screenshots were captured from the actual local **3.7.0** extension loaded unpacked in an isolated Chromium session. The local playground uses original geometric artwork and contains no account data. The popup uses its normal system-font fallback if Google Fonts is unavailable.
+All popup and page-overlay screenshots were captured from the actual local **3.7.0** extension loaded unpacked in an isolated Chromium session. The Windows demo uses MDN CC0 media; the separate browser-preview playground uses original geometric artwork. The popup uses its normal system-font fallback if Google Fonts is unavailable.
 
 ## Popup
 
@@ -18,13 +18,17 @@ Individual full-size captures: [Fig](images/popup-fig.png), [Sage](images/popup-
 
 ## Interaction demo
 
-![Real hover, drag preview, and PNG quick-save](demo.gif)
+![Windows split-screen photo and video file drops into File Explorer](demo.gif)
 
-[MP4 version](demo.mp4) · [Hover pill](images/hover-pill.png) · [Browser drop preview](images/transfer-result.png) · [PNG save completion](images/quick-save.png)
+[MP4 version](demo.mp4) · [Windows result screenshot](images/windows-split-screen.png) · [Photo/video sources](demo/SOURCES.md)
 
-The recording shows a static WebP sample being prepared by DragAnything, a drag from its real floating handle into an in-page preview target, and a click on the real **↓** button to save the converted PNG. The target receives the source URI for a browser preview. It does not save a desktop file or prove external application compatibility. The final quick-save was checked as a completed `image/png` download and decoded successfully as a **1200 × 899** PNG.
+The recording shows **Windows split screen**, with Chrome for Testing on the left and File Explorer on the right. The user manually drags the extension's **JPG** grip into the empty **Saved Media** folder, then drags the **MP4** grip into the same folder. Both files appear in Explorer. These are actual native file drops, captured in one continuous take and trimmed to the two gestures.
 
-The GIF loops indefinitely and is optimized for a README. The MP4 is included for a cleaner, controllable playback option. The original capture's idle lead-in was trimmed; the recorded browser UI was not replaced with a mockup.
+The saved files have the same SHA-256 hashes as their sources: a **660 × 480 JPEG** and a **960 × 540 H.264 MP4** lasting about five seconds. The demonstration verifies this Windows/browser combination; destination support can vary on other systems.
+
+The GIF loops indefinitely at 1280 px wide. The 1600 × 900 MP4 is included for cleaner, controllable playback. Idle time and the return to chat were trimmed; the browser and File Explorer UI were not replaced with mockups.
+
+Other workflow captures: [WebP hover pill](images/hover-pill.png), [in-page preview](images/transfer-result.png), and [PNG quick-save completion](images/quick-save.png). That separate quick-save was decoded successfully as a **1200 × 899 PNG**.
 
 ## Blob mascot
 
@@ -49,6 +53,8 @@ node docs/scripts/serve.mjs
 
 Load the extension, open the printed URL, and refresh it. `docs/demo/artwork.svg` is the editable original. `quiet-orbit.webp` is the raster sample used to exercise PNG conversion. Neither asset is downloaded from a stock image service.
 
+For the Windows file-drop scene, open `/docs/demo/windows.html` on that server. It contains the bundled photo and five-second video documented in [media sources](demo/SOURCES.md).
+
 ### Mascot and screenshot boards
 
 Install [Pillow](https://pillow.readthedocs.io/) in your preferred Python environment, then run:
@@ -65,12 +71,12 @@ The first script reads the existing mascot paths from the popup and renders the 
 
 Use an isolated browser with the unpacked extension enabled. Keep private tabs and account details out of the capture.
 
-1. Open the local playground at a **1080 × 780** viewport.
-2. Start a screen recording with the pointer visible.
-3. Hover over the sample; wait for the **PNG** pill.
-4. Drag the grip/format side into the preview target.
-5. Hover again and click **↓**; leave the completion card visible briefly.
-6. Stop the recording and trim any idle lead-in.
+1. Open `/docs/demo/windows.html` in the browser, beside an empty File Explorer folder. Keep both windows visible in Windows split screen.
+2. Start a **desktop** recording with the pointer visible, and verify it is writing frames before performing the gestures. Browser-only capture cannot include Explorer.
+3. Hover over the photograph and drag the **JPG** grip into the folder.
+4. Hover over the mini video, wait for readiness, and drag the **MP4** grip into the same folder.
+5. Leave both saved files visible briefly, then stop the recording.
+6. Trim idle time and any other windows from the finished clip. Verify the downloaded files against their source bytes.
 
 With FFmpeg on your PATH, export both media files in PowerShell:
 
@@ -78,4 +84,4 @@ With FFmpeg on your PATH, export both media files in PowerShell:
 ./docs/scripts/build_demo.ps1 -InputVideo ./recording.mp4 -StartSeconds 0 -DurationSeconds 12
 ```
 
-The script creates `docs/demo.mp4` and an infinitely looping `docs/demo.gif` at 960 px wide and 12 fps. Pass the useful segment's actual start and duration; do not use `docs/demo.mp4` as the input because that is an output path.
+The script creates `docs/demo.mp4` and an infinitely looping `docs/demo.gif` at 1280 px wide and 12 fps. Use `-GifWidth` to change the GIF width. Pass the useful segment's actual start and duration; do not use `docs/demo.mp4` as the input because that is an output path.

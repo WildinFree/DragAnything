@@ -14,7 +14,7 @@ DragAnything/
 │   ├── popup.css           Material 3 Expressive palettes and motion
 │   └── popup.js            Settings, site scope, controls, and mascot blinking
 └── docs/
-    ├── demo/               Self-contained artwork and local drag playground
+    ├── demo/               Sample media, browser preview, Windows recording page
     ├── images/             Actual UI captures and mascot assets
     ├── demo.gif            Looping browser interaction capture
     └── scripts/            Loopback server, asset generation, and media checks
@@ -57,4 +57,4 @@ Use `node docs/scripts/serve.mjs` and the printed local URL to start with a stab
 | Edge cases | Avatar filtering, oversized input, animated WebP/AVIF, tainted Canvas, and unavailable source. |
 | Download UI | Normal download UI returns after completion, cancellation, or the safety timeout. |
 
-The committed demo is a focused browser capture. It is not a compatibility certification for every browser, social site, desktop app, or operating system.
+The committed demo shows native photo and video file drops into File Explorer on Windows with Chrome for Testing. It is not a compatibility certification for every browser, social site, desktop app, or operating system.

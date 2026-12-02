@@ -18,9 +18,9 @@ Hover over media, grab the floating handle, and drag it to your Desktop, a folde
 
 ## In action
 
-![DragAnything in action: hover to reveal the PNG pill, drag artwork into a browser preview, then quick-save the converted PNG](docs/demo.gif)
+![Windows split-screen demo: drag a JPG photo from the browser into File Explorer, then drag a short MP4 video into the same Saved Media folder](docs/demo.gif)
 
-*Captured with the real extension and the included local sample. The browser drop target previews the source URL; the final ↓ action saves the converted PNG. External file drops depend on your browser, OS, and destination app.*
+*Real Windows split-screen recording: a JPG photo and a short MP4 video are dragged from the browser into the same File Explorer folder. Both saved files were verified against the originals. [Watch the MP4](docs/demo.mp4) · [Demo media sources](docs/demo/SOURCES.md).*
 
 ## A small handle, a useful set of tools
 

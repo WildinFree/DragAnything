@@ -8,7 +8,7 @@ import re
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-documents = [ROOT/'README.md', *sorted((ROOT/'docs').glob('*.md'))]
+documents = [ROOT/'README.md', *sorted((ROOT/'docs').rglob('*.md'))]
 errors, links = [], 0
 for document in documents:
     text = document.read_text(encoding='utf-8')
@@ -24,7 +24,7 @@ for document in documents:
             errors.append(f'{document.relative_to(ROOT)}: missing {target}')
 
 for file in sorted((ROOT/'docs').rglob('*')):
-    if file.suffix.lower() not in ('.png','.gif','.webp'):
+    if file.suffix.lower() not in ('.png','.gif','.webp','.jpg','.jpeg'):
         continue
     with Image.open(file) as img:
         img.verify()
