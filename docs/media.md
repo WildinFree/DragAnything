@@ -1,6 +1,6 @@
 # UI gallery and media sources
 
-All popup and page-overlay screenshots were captured from the actual local **3.7.0** extension loaded unpacked in an isolated Chromium session. These captures remain from 3.7.0; 3.8.0 now starts video/audio buffering on the first drag/save attempt and may require a second drag after readiness. The Windows demo uses MDN CC0 media; the separate browser-preview playground uses original geometric artwork. The popup uses its normal system-font fallback if Google Fonts is unavailable.
+All popup and page-overlay screenshots were captured from the actual local **3.7.0** extension loaded unpacked in an isolated Chromium session. These captures remain from 3.7.0; 3.8.0 introduced buffering on the first video/audio drag/save attempt; 3.8.1 also requires a 250 ms hold before moving. A second deliberate drag may be needed after readiness. The Windows demo uses MDN CC0 media; the separate browser-preview playground uses original geometric artwork. The popup uses its normal system-font fallback if Google Fonts is unavailable.
 
 ## Popup
 

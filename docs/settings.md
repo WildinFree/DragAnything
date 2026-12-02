@@ -16,6 +16,7 @@ On an HTTP(S) tab, selecting a mode creates an override for that exact hostname.
 
 | Control | Default | Behavior |
 | --- | --- | --- |
+| **Drag protection** | 250 ms hold | Hold the primary mouse button briefly before moving the grip or media. Quick accidental drags are cancelled; explicit **↓** clicks remain immediate. |
 | **On / Off** | On | Enables or pauses the drag UI and actions globally. |
 | **Site settings** | Enabled on all hosts | The arrow beside the power button opens a drawer for pausing the current hostname. The hostname in the footer also opens it. |
 | **Buffer cap** | 60 MB | Per-media input buffer limit, adjustable from 10 to 150 MB in 10 MB steps. It is not a total browser-memory limit; decoded images and converted PNGs can require additional memory. Dimmed in Direct mode. |

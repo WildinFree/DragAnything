@@ -41,6 +41,17 @@ node --check docs/scripts/serve.mjs
 
 After documentation changes, run `python docs/scripts/check_docs.py` with Pillow installed to check local links, raster asset decoding, and GIF loop metadata.
 
+## Drag-guard regression checks
+
+With the real unpacked extension loaded, start the local server and open its `docs/demo/index.html` page in an active browser tab. Hover over the sample, then evaluate [the browser checks](../tests/drag-guard.browser.js) in that page; the script drives DOM events through the actual content script rather than mocking extension internals. It covers fast/held drags on media and the Shadow DOM grip, stale holds, video buffering/cancellation, and the explicit save button. The last check saves a sample PNG to the browser's download folder.
+
+For an existing isolated agent-browser session named `draganything-test`, select its demo tab, then run in PowerShell:
+
+```powershell
+agent-browser --session draganything-test hover '#sample'
+Get-Content -Raw tests/drag-guard.browser.js | agent-browser --session draganything-test eval --stdin
+```
+
 ## Manual verification
 
 Use `node docs/scripts/serve.mjs` and the printed local URL to start with a stable sample you control.
@@ -48,6 +59,7 @@ Use `node docs/scripts/serve.mjs` and the printed local URL to start with a stab
 | Check | Expected behavior |
 | --- | --- |
 | Popup defaults | On, Blob, 60 MB, all four capture chips enabled, Fig palette. |
+| Accidental drag | A quick flick on the media or grip is cancelled. Hold the primary mouse button for 250 ms before moving to start a deliberate transfer. |
 | Static WebP | Hover shows a pill; prepared conversion shows PNG. Clicking ↓ saves a valid PNG when conversion succeeds. |
 | Real drag | Dragging to the playground previews the source URI. Try an external file destination separately to verify the native file drop. |
 | Site override | Select Direct on a normal webpage, reopen the popup, and confirm persistence. Clear with the scope tag. |

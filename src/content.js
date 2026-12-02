@@ -1,4 +1,4 @@
-// DragAnything v3.8.0 - Content Script (ISOLATED World)
+// DragAnything v3.8.1 - Content Script (ISOLATED World)
 // Pure Chrome extension for dragging HD videos, images, audio clips, SVGs & Canvas directly onto your PC.
 (() => {
   'use strict';
@@ -16,6 +16,8 @@
   const IS_MSE_ONLY_HOST = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|netflix\.com|twitch\.tv)$/.test(HOST);
 
   const VALID_TRANSFER_MODES = ['blob', 'direct', 'bypass'];
+  const DRAG_HOLD_MS = 250;
+  let dragPress = null;
 
   const DEFAULT_SETTINGS = {
     enabled: true,
@@ -2802,7 +2804,7 @@
       </style>
       <div class="da-root" data-palette="${settings.palette || 'fig'}">
         <div class="da-split-wrap">
-          <div class="da-seg-drag" draggable="true" title="Drag onto your PC">
+          <div class="da-seg-drag" draggable="true" title="Hold briefly (250 ms), then drag onto your PC">
             <svg class="da-ms" viewBox="0 -960 960 960" aria-hidden="true">
               <path d="M360-160q-33 0-56.5-23.5T280-240q0-33 23.5-56.5T360-320q33 0 56.5 23.5T440-240q0 33-23.5 56.5T360-160Zm240 0q-33 0-56.5-23.5T520-240q0-33 23.5-56.5T600-320q33 0 56.5 23.5T680-240q0 33-23.5 56.5T600-160ZM360-400q-33 0-56.5-23.5T280-480q0-33 23.5-56.5T360-560q33 0 56.5 23.5T440-480q0 33-23.5 56.5T360-400Zm240 0q-33 0-56.5-23.5T520-480q0-33 23.5-56.5T600-560q33 0 56.5 23.5T680-480q0 33-23.5 56.5T600-400ZM360-640q-33 0-56.5-23.5T280-720q0-33 23.5-56.5T360-800q33 0 56.5 23.5T440-720q0 33-23.5 56.5T360-640Zm240 0q-33 0-56.5-23.5T520-720q0-33 23.5-56.5T600-800q33 0 56.5 23.5T680-720q0 33-23.5 56.5T600-640Z"/>
             </svg>
@@ -2911,7 +2913,7 @@
 
     pillDragBtn.addEventListener('dragstart', (e) => {
       if (!badgeBoundState || !badgeBoundState.resolved) return;
-      applyDragTransfer(e, badgeBoundState.resolved);
+      applyDragTransfer(e, badgeBoundState.resolved, badgeBoundState.mediaEl);
     });
 
     pillSaveBtn.addEventListener('click', (e) => {
@@ -3130,10 +3132,32 @@
     return ghost;
   }
 
-  function applyDragTransfer(e, resolved) {
+  function allowDeliberateDrag(e, mediaEl) {
+    const press = dragPress;
+    dragPress = null;
+    if (
+      isActiveOnThisSite() &&
+      press && press.mediaEl === mediaEl &&
+      performance.now() - press.startedAt >= DRAG_HOLD_MS
+    ) {
+      return true;
+    }
+
+    // Cancel the native drag too, so the browser cannot fall back to dragging
+    // the original image/URL. DownloadURL must be supplied during dragstart;
+    // waiting until later in an OS drag cannot safely add the file payload.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    try { e.dataTransfer.clearData(); } catch (_) {}
+    if (isActiveOnThisSite()) showToast('Hold briefly, then drag to save');
+    return false;
+  }
+
+  function applyDragTransfer(e, resolved, mediaEl) {
     if (!e || !e.dataTransfer || !resolved || !resolved.ready || !resolved.url) {
       return false;
     }
+    if (!allowDeliberateDrag(e, mediaEl)) return false;
 
     const wantConvert = isImageCandidateForConvert(resolved);
     const cachedEntry = (shouldPrebuffer() || wantConvert) ? getCachedBlob(resolved.url) : null;
@@ -3245,16 +3269,32 @@
   window.addEventListener(
     'pointerdown',
     (e) => {
+      dragPress = null;
       if (!isActiveOnThisSite()) return;
-      if (e.target === uiHost) return;
-      if (e.button !== 0) return;
+      if (e.button !== 0 || e.isPrimary === false) return;
+      if (e.target === uiHost) {
+        if (e.composedPath().includes(pillDragBtn) && badgeBoundState) {
+          dragPress = { mediaEl: badgeBoundState.mediaEl, startedAt: performance.now(), pointerId: e.pointerId };
+        }
+        return;
+      }
       const candidate = detectMediaAtPoint(e.clientX, e.clientY);
       if (candidate) {
         armCandidate(candidate);
+        dragPress = { mediaEl: candidate.mediaEl, startedAt: performance.now(), pointerId: e.pointerId };
       }
     },
     { capture: true, passive: true }
   );
+
+  const clearDragPress = (e) => {
+    if (dragPress && dragPress.pointerId === e.pointerId) dragPress = null;
+  };
+  window.addEventListener('pointerup', clearDragPress, true);
+  window.addEventListener('pointercancel', clearDragPress, true);
+  window.addEventListener('blur', (e) => {
+    if (e.target === window) dragPress = null;
+  }, true);
 
   window.addEventListener(
     'scroll',
@@ -3304,8 +3344,9 @@
       if (!candidate || !resolved) return;
 
       if (resolved.ready) {
-        applyDragTransfer(e, resolved);
+        applyDragTransfer(e, resolved, candidate.mediaEl);
       } else if (resolved.pending) {
+        if (!allowDeliberateDrag(e, candidate.mediaEl)) return;
         e.preventDefault();
         enrichCandidateAsync(candidate, resolved);
         showToast('Resolving HD media… drag again in a second');
@@ -3317,6 +3358,7 @@
   window.addEventListener(
     'dragend',
     () => {
+      dragPress = null;
       disarmCurrent();
     },
     true

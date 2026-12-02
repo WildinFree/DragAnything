@@ -4,6 +4,7 @@
 | --- | --- |
 | No floating pill | Refresh the page after installation/reload. Check global power, the site's pause switch, the **Pill** setting, and browser site access. Try a large image: avatars, circular profile pictures, logos, and small icons are intentionally filtered. |
 | Nothing happens on a browser settings page | Try a normal HTTP(S) webpage. Browser internal pages, extension pages, the Chrome Web Store, and other protected pages restrict content scripts. Local file access requires a separate browser extension setting and is not the recommended demo route. |
+| A quick drag is cancelled | Hold the primary mouse button for about a quarter-second before moving, then drag. This prevents accidental flicks from starting transfers. You can still click **↓** to save immediately. |
 | Video says buffering or resolving | In Blob/Bypass mode, attempt the drag to start buffering, wait for readiness, then drag again. Use **×** to cancel. Try Direct mode if a suitable direct file URL exists. |
 | File exceeds the buffer cap | Raise the per-media cap, up to 150 MB, if appropriate. Otherwise try Direct mode or the save button. A file-picker save can still fall back to the browser download path when local buffering cannot complete. |
 | Destination receives a link, rejects a drop, or imports nothing | Try Desktop/File Explorer/Finder, or save with **↓** first and import the saved file. File drops depend on the destination app, OS, browser, and source URL. |

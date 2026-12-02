@@ -1,6 +1,6 @@
 # Privacy and permissions
 
-This page describes the source in this repository, version **3.8.0**.
+This page describes the source in this repository, version **3.8.1**.
 
 ## Browser permissions
 

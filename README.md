@@ -4,7 +4,7 @@
 <h1 align="center">DragAnything</h1>
 <p align="center"><strong>See it. Drag it. Keep it.</strong></p>
 <p align="center">Bring images, video, audio, SVGs, and Canvas artwork out of your browser.</p>
-<p align="center"><strong>Chrome &amp; Brave</strong> &nbsp;·&nbsp; Manifest V3 &nbsp;·&nbsp; v3.8.0</p>
+<p align="center"><strong>Chrome &amp; Brave</strong> &nbsp;·&nbsp; Manifest V3 &nbsp;·&nbsp; v3.8.1</p>
 <p align="center">
   <a href="#install">Install</a> &nbsp; / &nbsp;
   <a href="#in-action">Demo</a> &nbsp; / &nbsp;
@@ -53,7 +53,7 @@ No build step, account, or API key is required. Keep the unpacked folder where y
 ## Use it
 
 1. **Hover** over a supported piece of media. The floating pill shows its format.
-2. **Drag** the grip/format side to a folder or compatible application. The first video/audio drag starts buffering; wait for readiness and drag again. Use **×** to cancel.
+2. **Hold for a quarter-second, then drag** the grip/format side to a folder or compatible application. The first video/audio drag starts buffering; wait for readiness and drag again. Use **×** to cancel.
 3. Or click **↓** to save. **Shift-click ↓** to request a Save As location.
 
 Open the toolbar popup to pause a site, change the transfer mode, adjust the buffer cap, or choose a palette.

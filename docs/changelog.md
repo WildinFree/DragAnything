@@ -1,5 +1,12 @@
 # Release notes
 
+## 3.8.1 — Accidental-drag protection
+
+- Hold the primary mouse button for 250 ms before moving a floating grip or media item.
+- Quick drags are cancelled before video/audio buffering, download registration, or file payload creation.
+- Releasing/cancelling the pointer or leaving the window clears the hold, so it cannot authorize a later accidental gesture.
+- Explicit **↓** saves keep their normal single-click behavior.
+
 ## 3.8.0 — ZIP v13
 
 - Video/audio buffering now begins on a drag or save attempt, rather than proactively while browsing.

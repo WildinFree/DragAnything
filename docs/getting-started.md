@@ -15,8 +15,10 @@ There is no build step, account, API key, or package installation required to us
 
 1. Open a normal webpage containing an image, video, or audio clip.
 2. Hover over the media until the floating pill appears. Its label shows the detected format; a prepared WebP/AVIF conversion can show **PNG**.
-3. Drag the grip/format side of the pill, or the media itself, to the Desktop, File Explorer, Finder, or an application that accepts Chromium file drops.
+3. Hold the primary mouse button for about **250 ms (a quarter-second) before moving**, then drag the grip/format side of the pill, or the media itself, to the Desktop, File Explorer, Finder, or an application that accepts Chromium file drops.
 4. Release over the destination. Support depends on the destination app and operating system.
+
+A quick flick is cancelled and shows “Hold briefly, then drag to save.” Release and try again with the short hold. The **↓** save button still works with a normal click.
 
 For video or audio in Blob/Bypass mode, the first drag starts buffering and shows a progress card. Wait for readiness and drag again. Click **×** on the card to cancel the transfer. Scrolling, watching, or hovering does not start extension video/audio buffering; the site's own player can still download media. The source must expose a downloadable file; DRM and segmented streaming are outside the extension's scope.
 
