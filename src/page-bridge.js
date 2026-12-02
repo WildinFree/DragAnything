@@ -1,4 +1,4 @@
-// DragAnything v3.7.0 - MAIN World Media Bridge & Universal Sniffer
+// DragAnything v3.8.0 - MAIN World Media Bridge & Universal Sniffer
 // Runs at document_start to passively capture HD video/image/audio URLs, real Blob objectURLs,
 // JS Audio playback, and inspect React Fiber on demand.
 (() => {

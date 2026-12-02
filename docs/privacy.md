@@ -1,6 +1,6 @@
 # Privacy and permissions
 
-This page describes the source in this repository, version **3.7.0**.
+This page describes the source in this repository, version **3.8.0**.
 
 ## Browser permissions
 
@@ -16,7 +16,7 @@ The main-world bridge and isolated content script run at `document_start` in mat
 
 ## Network behavior
 
-- Media preparation and saving make requests to the media's original host. HEAD probes may be used to determine file information.
+- Media preparation and saving make requests to the media's original host. Extension-initiated video/audio buffering starts on a drag/save attempt, rather than scrolling or hovering. The site's own media playback can still make network requests. HEAD probes may be used to determine file information.
 - Site-specific resolution may query the current site's own APIs. Some requests use your existing site credentials/session; the background fetch path can retry an unauthorized request with credentials included.
 - The popup requests **Bricolage Grotesque** and **Plus Jakarta Sans** from Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`). System fonts are used if those resources are unavailable. This is not a fully offline extension.
 - The source contains no analytics SDK, advertising integration, or extension-operated media-upload backend. Media is processed in the browser rather than sent to a conversion service.

@@ -6,7 +6,7 @@ Open DragAnything from the browser toolbar. Changes are saved automatically thro
 
 | Mode | What it does | When to use it |
 | --- | --- | --- |
-| **Blob** — default | Pre-buffers eligible media into a local Blob URL for file dragging. Videos may need a moment before the first drag. | Start here for normal file transfers. |
+| **Blob** — default | Buffers video/audio into a local Blob URL on the first drag/save attempt. Wait for readiness, then drag again; the progress card's **×** cancels buffering. Images prepare after a 350 ms hover pause. | Start here for normal file transfers. |
 | **Direct** | Uses the resolved media URL without normal Blob pre-buffering. Enabled WebP/AVIF conversion can still fetch an image. | Try this if buffering fails or a destination accepts a direct URL more reliably. |
 | **Bypass** | Keeps buffering enabled and makes the pill's **↓** button request a Save As picker, with a download fallback. | Use when you want to choose the save location or a drag is rejected. |
 

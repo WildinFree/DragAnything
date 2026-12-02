@@ -18,7 +18,7 @@ There is no build step, account, API key, or package installation required to us
 3. Drag the grip/format side of the pill, or the media itself, to the Desktop, File Explorer, Finder, or an application that accepts Chromium file drops.
 4. Release over the destination. Support depends on the destination app and operating system.
 
-For a video, allow time for the local buffer to finish. If a message asks you to drag again, wait for readiness and repeat. The source must expose a downloadable file; DRM and segmented streaming are outside the extension's scope.
+For video or audio in Blob/Bypass mode, the first drag starts buffering and shows a progress card. Wait for readiness and drag again. Click **×** on the card to cancel the transfer. Scrolling, watching, or hovering does not start extension video/audio buffering; the site's own player can still download media. The source must expose a downloadable file; DRM and segmented streaming are outside the extension's scope.
 
 ![DragAnything's floating format and save pill](images/hover-pill.png)
 

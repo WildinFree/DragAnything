@@ -1,4 +1,4 @@
-// DragAnything v3.7.0 - Content Script (ISOLATED World)
+// DragAnything v3.8.0 - Content Script (ISOLATED World)
 // Pure Chrome extension for dragging HD videos, images, audio clips, SVGs & Canvas directly onto your PC.
 (() => {
   'use strict';
@@ -175,21 +175,33 @@
     recentJsAudios = recentJsAudios.filter((x) => x.url !== d.url);
     recentJsAudios.unshift({ url: d.url, ts: Date.now() });
     if (recentJsAudios.length > 15) recentJsAudios.length = 15;
-    if (shouldPrebuffer() && d.url.startsWith('http')) {
-      ensureBlobBuffered(d.url, 'audio/mpeg');
-    }
   });
 
   // ---------------- Same-Origin Local Blob LRU Pre-Buffer ----------------
   const MAX_BLOB_ENTRIES = 8;
   const blobCache = new Map();       // url -> { blob, blobUrl, size, mime, ts }
-  const blobInFlight = new Map();    // url -> Promise<entry|null>
-  const blobProgress = new Map();    // url -> number (0..100)
-  const blobTooLarge = new Set();    // url -> known larger than maxBufferMB
-  const blobFailed = new Map();      // url -> ts
-  const notifyWhenReady = new Map(); // url -> filename
+  const blobInFlight = new Map();        // url -> Promise<entry|null>
+  const blobCancelers = new Map();       // url -> () => void (immediately aborts network fetch)
+  const blobCancelled = new Set();       // url -> user cancelled
+  const blobProgress = new Map();        // url -> number (0..100)
+  const blobTooLarge = new Set();        // url -> known larger than maxBufferMB
+  const blobFailed = new Map();          // url -> ts
+  const notifyWhenReady = new Map();     // url -> filename
   let blobTotalBytes = 0;
   let hoverBufferTimer = null;
+
+  function cancelBlobBuffer(url) {
+    if (!url) return;
+    blobCancelled.add(url);
+    notifyWhenReady.delete(url);
+    const fn = blobCancelers.get(url);
+    if (typeof fn === 'function') {
+      blobCancelers.delete(url);
+      try { fn(); } catch (_) {}
+    }
+    blobProgress.delete(url);
+    refreshActivePillLabel();
+  }
 
   function getCachedBlob(key) {
     if (!key) return null;
@@ -505,10 +517,13 @@
       const finish = (val) => {
         if (finished) return;
         finished = true;
+        blobCancelers.delete(fetchUrl);
         blobProgress.delete(fetchUrl);
         try { port.disconnect(); } catch (_) {}
         resolve(val);
       };
+
+      blobCancelers.set(fetchUrl, () => finish(null));
 
       port.onMessage.addListener((msg) => {
         if (!msg || !msg.type) return;
@@ -521,6 +536,25 @@
             const pct = Math.min(99, Math.round((msg.received / msg.total) * 100));
             blobProgress.set(fetchUrl, pct);
             refreshActivePillLabel();
+            if (notifyWhenReady.has(fetchUrl)) {
+              const fname = notifyWhenReady.get(fetchUrl);
+              showProgressCard({
+                mode: 'active',
+                title: fname,
+                subtitle: `Buffering for drag… ${pct}%`,
+                percent: pct,
+                onCancel: () => {
+                  cancelBlobBuffer(fetchUrl);
+                  showProgressCard({
+                    mode: 'error',
+                    title: fname,
+                    subtitle: 'Buffering cancelled',
+                    percent: -1,
+                    autoHideMs: 2200
+                  });
+                }
+              });
+            }
           }
         } else if (msg.type === 'CHUNK' && msg.b64) {
           try {
@@ -579,6 +613,7 @@
     }
     if (blobTooLarge.has(url)) return null;
 
+    blobCancelled.delete(url);
     const failedTs = blobFailed.get(url);
     if (failedTs && Date.now() - failedTs < 15000) return null;
 
@@ -604,6 +639,10 @@
           try {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 12000);
+            blobCancelers.set(url, () => {
+              clearTimeout(timer);
+              try { controller.abort(); } catch (_) {}
+            });
             const res = await fetch(url, {
               method: 'GET',
               mode: 'cors',
@@ -611,6 +650,7 @@
               signal: controller.signal
             });
             clearTimeout(timer);
+            blobCancelers.delete(url);
 
             if (res.ok) {
               const cl = parseInt(res.headers.get('content-length') || '0', 10);
@@ -627,9 +667,9 @@
           } catch (_) {}
         }
 
-        if (!entry) {
+        if (!entry && !blobCancelled.has(url)) {
           entry = await fetchMediaViaBackgroundPort(url, fallbackMime);
-          if (!entry && !blobTooLarge.has(url)) {
+          if (!entry && !blobTooLarge.has(url) && !blobCancelled.has(url)) {
             blobFailed.set(url, Date.now());
           }
         }
@@ -642,15 +682,41 @@
     })()
       .finally(() => {
         blobInFlight.delete(url);
+        blobCancelers.delete(url);
         blobProgress.delete(url);
+        const wasCancelled = blobCancelled.has(url);
+        blobCancelled.delete(url);
         refreshActivePillLabel();
         if (notifyWhenReady.has(url)) {
           const fname = notifyWhenReady.get(url);
           notifyWhenReady.delete(url);
+          if (wasCancelled) {
+            return;
+          }
           if (getCachedBlob(url)) {
-            showToast(`Ready to drag: ${fname}`);
+            showProgressCard({
+              mode: 'done',
+              title: fname,
+              subtitle: 'Ready — drag into any folder',
+              percent: 100,
+              autoHideMs: 5000
+            });
           } else if (blobTooLarge.has(url)) {
-            showToast(`Over ${settings.maxBufferMB} MB cap — click ↓ to save`);
+            showProgressCard({
+              mode: 'error',
+              title: fname,
+              subtitle: `Over ${settings.maxBufferMB} MB cap — click ↓ to save`,
+              percent: -1,
+              autoHideMs: 6000
+            });
+          } else {
+            showProgressCard({
+              mode: 'error',
+              title: fname,
+              subtitle: 'Could not buffer — click ↓ to save',
+              percent: -1,
+              autoHideMs: 5000
+            });
           }
         }
       });
@@ -665,9 +731,15 @@
     return true;
   }
 
+  // Bandwidth-friendly policy:
+  // - Videos & Audio: ZERO background downloading on scroll, play, or hover.
+  //   Buffering ONLY triggers when the user actually attempts to drag (or clicks ↓).
+  // - Images: Only pre-buffer/convert after an intentional 350ms pause on a photo
+  //   so sweeping the cursor across a feed wastes zero bandwidth.
   function scheduleHoverPrebuffer(resolved) {
     clearTimeout(hoverBufferTimer);
     if (!resolved || !resolved.ready || !resolved.url) return;
+    if (resolved.isVideo || resolved.isAudio) return;
 
     const wantConvert = isImageCandidateForConvert(resolved);
     if (!shouldPrebuffer() && !wantConvert) return;
@@ -688,88 +760,10 @@
       return;
     }
 
-    // Start immediately for WebP/AVIF conversion so PNG is ready before user even drags!
-    const delay = wantConvert && (resolved.mime === 'image/webp' || resolved.mime === 'image/avif') ? 0 : 15;
     hoverBufferTimer = setTimeout(() => {
       if (!armedState || !armedState.resolved || armedState.resolved.url !== resolved.url) return;
       ensureBlobBuffered(resolved.url, resolved.mime);
-    }, delay);
-  }
-
-  function prebufferVideoElement(el) {
-    if (!isActiveOnThisSite() || !shouldPrebuffer() || !el || IS_MSE_ONLY_HOST) return;
-    const tag = el.tagName;
-    if (tag !== 'VIDEO' && tag !== 'AUDIO') return;
-
-    const kind = tag === 'VIDEO' ? 'video' : 'audio';
-    const candidate = { hitEl: el, mediaEl: el, kind };
-    const resolved = resolveCandidateSync(candidate);
-    if (resolved && resolved.ready && resolved.url && resolved.url.startsWith('http')) {
-      ensureBlobBuffered(resolved.url, resolved.mime);
-    } else if (kind === 'video') {
-      enrichCandidateAsync(candidate, resolved);
-    }
-  }
-
-  window.addEventListener(
-    'playing',
-    (e) => {
-      if (e && e.target && (e.target.tagName === 'VIDEO' || e.target.tagName === 'AUDIO')) {
-        prebufferVideoElement(e.target);
-      }
-    },
-    true
-  );
-
-  // Viewport IntersectionObserver: proactively buffer visible videos on X, Instagram, Reddit & TikTok
-  if (IS_X || IS_META || IS_REDDIT || IS_TIKTOK) {
-    const observedVideos = new WeakSet();
-    let vidObserver = null;
-
-    const ensureVideoObserver = () => {
-      if (vidObserver || typeof IntersectionObserver !== 'function') return;
-      vidObserver = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
-              prebufferVideoElement(entry.target);
-            }
-          }
-        },
-        { threshold: [0.5] }
-      );
-    };
-
-    const scanVideosToObserve = () => {
-      if (!isActiveOnThisSite() || !shouldPrebuffer()) return;
-      ensureVideoObserver();
-      if (!vidObserver) return;
-      const vids = document.querySelectorAll('video');
-      for (const v of vids) {
-        if (!observedVideos.has(v)) {
-          observedVideos.add(v);
-          vidObserver.observe(v);
-        }
-      }
-    };
-
-    let vidScanTimer = null;
-    const scheduleVidScan = () => {
-      if (vidScanTimer) return;
-      vidScanTimer = setTimeout(() => {
-        vidScanTimer = null;
-        scanVideosToObserve();
-      }, 400);
-    };
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', scheduleVidScan, { once: true });
-    } else {
-      scheduleVidScan();
-    }
-    if (document.documentElement) {
-      new MutationObserver(scheduleVidScan).observe(document.documentElement, { childList: true, subtree: true });
-    }
+    }, 350);
   }
 
   // Receive indexed records from MAIN world page-bridge.js
@@ -828,23 +822,6 @@
       const prev = mediaIndex.byPinId.get(pinId);
       if (!prev || (rec.isVideo && !prev.isVideo)) {
         mediaIndex.byPinId.set(pinId, rec);
-      }
-    }
-
-    // Proactively pre-buffer active Instagram Reel/Post/Story OR active X Tweet video immediately
-    if (shouldPrebuffer() && rec.isVideo) {
-      const path = window.location.pathname || '';
-      if (IS_META) {
-        const pm = path.match(/\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
-        const sm = path.match(/\/stories\/[^/]+\/(\d+)/);
-        if ((pm && rec.code && pm[2] === rec.code) || (sm && rec.pk && sm[1] === rec.pk)) {
-          ensureBlobBuffered(rec.url, 'video/mp4');
-        }
-      } else if (IS_X && rec.tweetId) {
-        const tm = path.match(/\/status\/(\d+)/);
-        if (tm && tm[1] === rec.tweetId) {
-          ensureBlobBuffered(rec.url, 'video/mp4');
-        }
       }
     }
 
@@ -2375,6 +2352,7 @@
   let progCloseBtn = null;
   let progHideTimer = null;
   let progHovering = false;
+  let progCancelFn = null;
   let toastEl = null;
   let toastTimer = null;
   let recoveryEl = null;
@@ -2922,7 +2900,13 @@
     progCloseBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      hideProgressCard();
+      if (typeof progCancelFn === 'function') {
+        const fn = progCancelFn;
+        progCancelFn = null;
+        fn();
+      } else {
+        hideProgressCard();
+      }
     });
 
     pillDragBtn.addEventListener('dragstart', (e) => {
@@ -3025,7 +3009,7 @@
     }, 200);
   }
 
-  function showProgressCard({ mode = 'active', title = '', subtitle = '', percent = -1, autoHideMs = 0 }) {
+  function showProgressCard({ mode = 'active', title = '', subtitle = '', percent = -1, onCancel, autoHideMs = 0 }) {
     ensureUI();
     if (!progEl) return;
     hideRecovery();
@@ -3040,6 +3024,7 @@
     if (subtitle !== undefined) progSubEl.textContent = subtitle;
 
     if (mode === 'active') {
+      if (typeof onCancel === 'function') progCancelFn = onCancel;
       if (typeof percent === 'number' && percent >= 0) {
         progTrackEl.classList.remove('indeterminate');
         progFillEl.style.width = `${Math.max(2, Math.min(100, percent))}%`;
@@ -3047,13 +3032,17 @@
         progTrackEl.classList.add('indeterminate');
         progFillEl.style.width = '';
       }
-    } else if (autoHideMs > 0 && !progHovering) {
-      progHideTimer = setTimeout(hideProgressCard, autoHideMs);
+    } else {
+      progCancelFn = null;
+      if (autoHideMs > 0 && !progHovering) {
+        progHideTimer = setTimeout(hideProgressCard, autoHideMs);
+      }
     }
   }
 
   function hideProgressCard() {
     clearTimeout(progHideTimer);
+    progCancelFn = null;
     if (progEl) progEl.classList.remove('show');
   }
 
@@ -3154,7 +3143,7 @@
     if (
       shouldPrebuffer() &&
       !usingLocalBlob &&
-      resolved.isVideo &&
+      (resolved.isVideo || resolved.isAudio) &&
       resolved.url.startsWith('http') &&
       !blobTooLarge.has(resolved.url)
     ) {
@@ -3162,11 +3151,22 @@
       notifyWhenReady.set(resolved.url, resolved.filename);
       ensureBlobBuffered(resolved.url, resolved.mime);
       const pct = blobProgress.get(resolved.url);
-      if (pct && pct > 0) {
-        showToast(`Buffering video (${pct}%) — drag again in a sec`);
-      } else {
-        showToast('Buffering video for safe drag — drag again in a sec');
-      }
+      showProgressCard({
+        mode: 'active',
+        title: resolved.filename,
+        subtitle: pct && pct > 0 ? `Buffering for drag… ${pct}%` : 'Buffering for drag…',
+        percent: pct && pct > 0 ? pct : -1,
+        onCancel: () => {
+          cancelBlobBuffer(resolved.url);
+          showProgressCard({
+            mode: 'error',
+            title: resolved.filename,
+            subtitle: 'Buffering cancelled',
+            percent: -1,
+            autoHideMs: 2200
+          });
+        }
+      });
       return false;
     }
 

@@ -1,4 +1,4 @@
-// DragAnything v3.7.0 — Material 3 Expressive Popup Controller
+// DragAnything v3.8.0 — Material 3 Expressive Popup Controller
 'use strict';
 
 const DEFAULT_SETTINGS = {

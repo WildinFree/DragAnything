@@ -4,7 +4,7 @@
 <h1 align="center">DragAnything</h1>
 <p align="center"><strong>See it. Drag it. Keep it.</strong></p>
 <p align="center">Bring images, video, audio, SVGs, and Canvas artwork out of your browser.</p>
-<p align="center"><strong>Chrome &amp; Brave</strong> &nbsp;·&nbsp; Manifest V3 &nbsp;·&nbsp; v3.7.0</p>
+<p align="center"><strong>Chrome &amp; Brave</strong> &nbsp;·&nbsp; Manifest V3 &nbsp;·&nbsp; v3.8.0</p>
 <p align="center">
   <a href="#install">Install</a> &nbsp; / &nbsp;
   <a href="#in-action">Demo</a> &nbsp; / &nbsp;
@@ -26,6 +26,7 @@ Hover over media, grab the floating handle, and drag it to your Desktop, a folde
 
 - **Drag more than pictures.** Accessible images, direct video/audio files, inline SVG, CSS backgrounds, and readable Canvas elements.
 - **Keep useful formats.** Convert static WebP/AVIF to PNG when preparation succeeds; preserve detected animation in its original format.
+- **Buffer only when needed.** Video/audio buffering starts when you try to drag or save, with a progress card and **Cancel ×**. Images prepare after a short, intentional hover.
 - **Choose how to transfer.** Local Blob buffering, direct media URLs, or a Save As workflow, with preferences remembered per site.
 - **Find better sources.** Best-effort original/HD resolution for supported page structures, including Instagram/Threads, Pinterest, X, Reddit, and TikTok.
 - **Stay out of the way.** Filter small icons, logos, and avatars. Temporarily quiet the download bubble during transfers, then restore it.
@@ -52,14 +53,14 @@ No build step, account, or API key is required. Keep the unpacked folder where y
 ## Use it
 
 1. **Hover** over a supported piece of media. The floating pill shows its format.
-2. **Drag** the grip/format side to a folder or compatible application. Give videos a moment to buffer; repeat the drag if prompted.
+2. **Drag** the grip/format side to a folder or compatible application. The first video/audio drag starts buffering; wait for readiness and drag again. Use **×** to cancel.
 3. Or click **↓** to save. **Shift-click ↓** to request a Save As location.
 
 Open the toolbar popup to pause a site, change the transfer mode, adjust the buffer cap, or choose a palette.
 
 | Transfer mode | Behavior |
 | --- | --- |
-| **Blob** · default | Pre-buffer eligible media locally for file dragging. The input cap defaults to **60 MB**, adjustable from **10–150 MB**. |
+| **Blob** · default | Buffer video/audio on the first drag or save; prepare images after a 350 ms hover pause. The input cap defaults to **60 MB**, adjustable from **10–150 MB**. |
 | **Direct** | Drag the resolved source URL without normal Blob pre-buffering. Enabled image conversion can still prepare an image. |
 | **Bypass** | Keep buffering enabled and make the **↓** button request a Save As picker, with a download fallback. |
 

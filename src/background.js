@@ -1,4 +1,4 @@
-// DragAnything v3.7.0 - Background Service Worker (MV3)
+// DragAnything v3.8.0 - Background Service Worker (MV3)
 'use strict';
 
 const DEFAULT_SETTINGS = {
